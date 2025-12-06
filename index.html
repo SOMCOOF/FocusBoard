@@ -1,0 +1,1703 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>FocusBoard — Panel de Tareas + Pomodoro</title>
+  <meta name="description" content="Tareas con filtros, estadísticas, export/import y Pomodoro. Todo en un solo HTML." />
+  <style>
+    :root{
+      --bg0:#0b1020;
+      --bg1:#0f1730;
+      --card: rgba(255,255,255,.06);
+      --card2: rgba(255,255,255,.09);
+      --stroke: rgba(255,255,255,.12);
+      --text:#eaf0ff;
+      --muted: rgba(234,240,255,.72);
+      --muted2: rgba(234,240,255,.55);
+      --good:#33d69f;
+      --warn:#ffcc66;
+      --bad:#ff6b6b;
+      --info:#5aa9ff;
+      --shadow: 0 18px 55px rgba(0,0,0,.45);
+      --radius: 22px;
+      --radius2: 16px;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+      --sans: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Ubuntu, Cantarell, Noto Sans, Helvetica, Arial, "Apple Color Emoji","Segoe UI Emoji";
+    }
+
+    *{ box-sizing:border-box; }
+    html,body{ height:100%; }
+    body{
+      margin:0;
+      font-family: var(--sans);
+      color: var(--text);
+      background:
+        radial-gradient(1200px 800px at 12% 10%, rgba(90,169,255,.22), transparent 55%),
+        radial-gradient(900px 700px at 85% 30%, rgba(51,214,159,.16), transparent 55%),
+        radial-gradient(900px 700px at 70% 90%, rgba(255,204,102,.12), transparent 55%),
+        linear-gradient(180deg, var(--bg0), var(--bg1));
+      overflow-x:hidden;
+    }
+
+    .wrap{
+      max-width: 1200px;
+      margin: 0 auto;
+      padding: 28px 18px 60px;
+    }
+
+    header{
+      display:flex;
+      align-items:flex-start;
+      justify-content:space-between;
+      gap:16px;
+      margin-bottom: 18px;
+    }
+
+    .brand{
+      display:flex;
+      gap:14px;
+      align-items:center;
+    }
+    .logo{
+      width:44px;height:44px;border-radius:14px;
+      background: linear-gradient(145deg, rgba(90,169,255,.85), rgba(51,214,159,.75));
+      box-shadow: var(--shadow);
+      border:1px solid rgba(255,255,255,.18);
+      position:relative;
+      overflow:hidden;
+    }
+    .logo:before{
+      content:"";
+      position:absolute; inset:-30%;
+      background: radial-gradient(circle at 30% 30%, rgba(255,255,255,.55), transparent 50%);
+      transform: rotate(18deg);
+      opacity:.6;
+    }
+    .title h1{
+      margin:0;
+      font-size: 20px;
+      letter-spacing:.2px;
+      line-height: 1.2;
+    }
+    .title p{
+      margin:6px 0 0;
+      color: var(--muted);
+      font-size: 13px;
+      line-height: 1.35;
+    }
+
+    .top-actions{
+      display:flex;
+      gap:10px;
+      align-items:center;
+      flex-wrap:wrap;
+      justify-content:flex-end;
+    }
+
+    .btn{
+      display:inline-flex;
+      gap:10px;
+      align-items:center;
+      justify-content:center;
+      padding: 10px 12px;
+      border-radius: 14px;
+      border:1px solid var(--stroke);
+      background: rgba(255,255,255,.06);
+      color: var(--text);
+      cursor:pointer;
+      transition: transform .12s ease, background .12s ease, border-color .12s ease;
+      user-select:none;
+      font-size: 13px;
+      white-space:nowrap;
+    }
+    .btn:hover{ transform: translateY(-1px); background: rgba(255,255,255,.09); border-color: rgba(255,255,255,.20); }
+    .btn:active{ transform: translateY(0px) scale(.99); }
+    .btn.primary{
+      background: linear-gradient(145deg, rgba(90,169,255,.22), rgba(51,214,159,.18));
+      border-color: rgba(90,169,255,.35);
+    }
+    .btn.danger{
+      background: rgba(255,107,107,.12);
+      border-color: rgba(255,107,107,.35);
+    }
+    .btn.good{
+      background: rgba(51,214,159,.12);
+      border-color: rgba(51,214,159,.35);
+    }
+    .btn.small{ padding: 8px 10px; border-radius: 12px; font-size: 12px; }
+
+    .grid{
+      display:grid;
+      grid-template-columns: 1.02fr .98fr;
+      gap: 16px;
+      align-items:start;
+    }
+
+    @media (max-width: 980px){
+      header{ align-items:flex-start; flex-direction:column; }
+      .top-actions{ justify-content:flex-start; }
+      .grid{ grid-template-columns: 1fr; }
+    }
+
+    .card{
+      background: var(--card);
+      border: 1px solid var(--stroke);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      overflow:hidden;
+      backdrop-filter: blur(12px);
+    }
+
+    .card .head{
+      padding: 16px 16px 12px;
+      display:flex;
+      justify-content:space-between;
+      align-items:center;
+      gap:12px;
+      border-bottom: 1px solid rgba(255,255,255,.08);
+      background: linear-gradient(180deg, rgba(255,255,255,.04), transparent);
+    }
+    .card .head h2{
+      margin:0;
+      font-size: 14px;
+      letter-spacing:.25px;
+      color: rgba(234,240,255,.92);
+    }
+    .card .head .meta{
+      color: var(--muted2);
+      font-size: 12px;
+      font-family: var(--mono);
+    }
+
+    .pad{ padding: 16px; }
+    .pad.tight{ padding: 12px 16px 16px; }
+
+    .kpi-row{
+      display:grid;
+      grid-template-columns: repeat(4, minmax(0,1fr));
+      gap: 10px;
+    }
+    @media (max-width: 520px){
+      .kpi-row{ grid-template-columns: repeat(2, minmax(0,1fr)); }
+    }
+
+    .kpi{
+      border: 1px solid rgba(255,255,255,.10);
+      background: rgba(255,255,255,.05);
+      border-radius: 18px;
+      padding: 12px;
+      min-height: 70px;
+    }
+    .kpi .n{
+      font-size: 20px;
+      font-weight: 700;
+      letter-spacing: .2px;
+    }
+    .kpi .lbl{
+      margin-top: 4px;
+      font-size: 12px;
+      color: var(--muted);
+    }
+    .kpi.good{ border-color: rgba(51,214,159,.22); }
+    .kpi.warn{ border-color: rgba(255,204,102,.22); }
+    .kpi.bad{ border-color: rgba(255,107,107,.22); }
+    .kpi.info{ border-color: rgba(90,169,255,.24); }
+
+    /* Form */
+    form{
+      display:grid;
+      grid-template-columns: 1.3fr 1fr;
+      gap: 10px;
+    }
+    @media (max-width: 680px){
+      form{ grid-template-columns: 1fr; }
+    }
+    .field{
+      display:flex;
+      flex-direction:column;
+      gap:6px;
+    }
+    label{
+      font-size: 12px;
+      color: var(--muted);
+    }
+    input, select, textarea{
+      width:100%;
+      padding: 11px 12px;
+      border-radius: 14px;
+      border: 1px solid rgba(255,255,255,.12);
+      background: rgba(10,14,28,.55);
+      color: var(--text);
+      outline:none;
+      transition: border-color .12s ease, transform .12s ease;
+      font-family: var(--sans);
+    }
+    textarea{ min-height: 70px; resize: vertical; }
+    input:focus, select:focus, textarea:focus{
+      border-color: rgba(90,169,255,.45);
+      transform: translateY(-1px);
+    }
+    .row{
+      display:flex;
+      gap:10px;
+      flex-wrap:wrap;
+      align-items:center;
+    }
+
+    .hint{
+      font-size: 12px;
+      color: var(--muted2);
+      line-height: 1.35;
+      margin-top: 10px;
+    }
+
+    /* Filters */
+    .filters{
+      display:grid;
+      grid-template-columns: 1fr 1fr 1fr;
+      gap: 10px;
+      align-items:end;
+    }
+    @media (max-width: 900px){
+      .filters{ grid-template-columns: 1fr; }
+    }
+
+    /* Task list */
+    .list{
+      display:flex;
+      flex-direction:column;
+      gap: 10px;
+    }
+    .task{
+      border: 1px solid rgba(255,255,255,.10);
+      background: rgba(255,255,255,.05);
+      border-radius: 18px;
+      padding: 12px;
+      display:flex;
+      gap: 10px;
+      align-items:flex-start;
+      position:relative;
+      overflow:hidden;
+    }
+    .task:before{
+      content:"";
+      position:absolute;
+      left:0; top:0; bottom:0;
+      width:4px;
+      background: rgba(90,169,255,.85);
+      opacity:.9;
+    }
+    .task[data-priority="Alta"]:before{ background: rgba(255,107,107,.95); }
+    .task[data-priority="Media"]:before{ background: rgba(255,204,102,.95); }
+    .task[data-priority="Baja"]:before{ background: rgba(51,214,159,.95); }
+
+    .check{
+      margin-top: 2px;
+      width: 20px;height:20px;
+      border-radius: 7px;
+      border: 1px solid rgba(255,255,255,.18);
+      background: rgba(255,255,255,.06);
+      display:grid;
+      place-items:center;
+      cursor:pointer;
+      flex:0 0 auto;
+      transition: transform .12s ease, background .12s ease, border-color .12s ease;
+      user-select:none;
+    }
+    .check:hover{ transform: scale(1.03); background: rgba(255,255,255,.09); border-color: rgba(255,255,255,.26); }
+    .check[data-done="true"]{
+      background: rgba(51,214,159,.18);
+      border-color: rgba(51,214,159,.35);
+    }
+    .check svg{ width:14px; height:14px; opacity:.95; }
+
+    .tmain{ flex:1 1 auto; min-width:0; }
+    .trow{
+      display:flex;
+      justify-content:space-between;
+      gap:10px;
+      align-items:flex-start;
+    }
+    .ttitle{
+      font-weight: 650;
+      font-size: 13.5px;
+      line-height: 1.25;
+      word-break: break-word;
+    }
+    .tmeta{
+      margin-top: 6px;
+      display:flex;
+      flex-wrap:wrap;
+      gap: 6px;
+      align-items:center;
+      color: var(--muted2);
+      font-size: 12px;
+    }
+    .chip{
+      display:inline-flex;
+      align-items:center;
+      gap:6px;
+      padding: 5px 9px;
+      border-radius: 999px;
+      border: 1px solid rgba(255,255,255,.10);
+      background: rgba(255,255,255,.05);
+      font-size: 12px;
+      color: rgba(234,240,255,.85);
+      white-space:nowrap;
+    }
+    .chip.bad{ border-color: rgba(255,107,107,.35); background: rgba(255,107,107,.10); }
+    .chip.warn{ border-color: rgba(255,204,102,.35); background: rgba(255,204,102,.10); }
+    .chip.good{ border-color: rgba(51,214,159,.35); background: rgba(51,214,159,.10); }
+    .chip.info{ border-color: rgba(90,169,255,.35); background: rgba(90,169,255,.10); }
+    .tactions{
+      display:flex;
+      gap: 8px;
+      align-items:center;
+      flex:0 0 auto;
+    }
+
+    .empty{
+      padding: 18px;
+      border-radius: 18px;
+      border: 1px dashed rgba(255,255,255,.18);
+      color: var(--muted);
+      background: rgba(255,255,255,.03);
+      line-height: 1.38;
+      font-size: 13px;
+    }
+
+    /* Pomodoro */
+    .timer{
+      display:flex;
+      flex-direction:column;
+      gap: 12px;
+      align-items:center;
+      text-align:center;
+      padding: 18px 16px 16px;
+    }
+    .dial{
+      width: 220px;
+      height: 220px;
+      border-radius: 999px;
+      border: 1px solid rgba(255,255,255,.14);
+      background:
+        radial-gradient(circle at 30% 30%, rgba(255,255,255,.10), transparent 50%),
+        rgba(255,255,255,.04);
+      display:grid;
+      place-items:center;
+      position:relative;
+      overflow:hidden;
+      box-shadow: 0 22px 65px rgba(0,0,0,.35);
+    }
+    .dial svg{
+      position:absolute; inset:0;
+      transform: rotate(-90deg);
+      opacity:.95;
+    }
+    .time{
+      font-family: var(--mono);
+      font-size: 36px;
+      letter-spacing: .6px;
+      font-weight: 800;
+    }
+    .mode{
+      font-size: 12px;
+      color: var(--muted);
+      margin-top: 6px;
+    }
+    .focusline{
+      color: rgba(234,240,255,.9);
+      font-size: 12px;
+      margin-top: 10px;
+      line-height: 1.3;
+      max-width: 36ch;
+    }
+    .focusline b{ color: #fff; }
+
+    .timer-actions{
+      display:flex;
+      gap:10px;
+      flex-wrap:wrap;
+      justify-content:center;
+    }
+
+    .split{
+      display:grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      width:100%;
+    }
+    @media (max-width: 420px){
+      .split{ grid-template-columns: 1fr; }
+      .dial{ width: 200px; height: 200px; }
+      .time{ font-size: 32px; }
+    }
+
+    .log{
+      width:100%;
+      border-top: 1px solid rgba(255,255,255,.08);
+      padding-top: 12px;
+      display:flex;
+      flex-direction:column;
+      gap: 8px;
+      text-align:left;
+    }
+    .log h3{
+      margin:0;
+      font-size: 12px;
+      color: rgba(234,240,255,.85);
+      letter-spacing:.25px;
+    }
+    .logitem{
+      padding: 10px 10px;
+      border-radius: 14px;
+      border: 1px solid rgba(255,255,255,.09);
+      background: rgba(255,255,255,.04);
+      display:flex;
+      justify-content:space-between;
+      gap:10px;
+      font-size: 12px;
+      color: var(--muted);
+    }
+    .logitem .left{
+      overflow:hidden;
+      text-overflow:ellipsis;
+      white-space:nowrap;
+      max-width: 70%;
+    }
+    .logitem .right{
+      font-family: var(--mono);
+      color: rgba(234,240,255,.82);
+      white-space:nowrap;
+    }
+
+    /* Modal */
+    .modal-backdrop{
+      position:fixed;
+      inset:0;
+      background: rgba(0,0,0,.55);
+      display:none;
+      align-items:center;
+      justify-content:center;
+      padding: 18px;
+      z-index: 50;
+    }
+    .modal{
+      width:min(720px, 100%);
+      border-radius: 22px;
+      border: 1px solid rgba(255,255,255,.14);
+      background: rgba(12,16,32,.85);
+      backdrop-filter: blur(14px);
+      box-shadow: 0 30px 90px rgba(0,0,0,.55);
+      overflow:hidden;
+    }
+    .modal .mhead{
+      padding: 14px 16px;
+      border-bottom: 1px solid rgba(255,255,255,.08);
+      display:flex;
+      align-items:center;
+      justify-content:space-between;
+      gap:12px;
+    }
+    .modal .mhead b{ font-size: 13.5px; letter-spacing:.2px; }
+    .modal .mbody{ padding: 16px; }
+    .modal .mfoot{
+      padding: 14px 16px;
+      border-top: 1px solid rgba(255,255,255,.08);
+      display:flex;
+      justify-content:flex-end;
+      flex-wrap:wrap;
+      gap:10px;
+    }
+
+    /* Toast */
+    .toast{
+      position: fixed;
+      bottom: 18px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(255,255,255,.08);
+      border:1px solid rgba(255,255,255,.14);
+      backdrop-filter: blur(12px);
+      box-shadow: 0 22px 70px rgba(0,0,0,.5);
+      color: rgba(234,240,255,.92);
+      padding: 10px 12px;
+      border-radius: 999px;
+      font-size: 13px;
+      display:none;
+      z-index: 80;
+      max-width: min(720px, calc(100% - 24px));
+      text-align:center;
+    }
+
+    .sr-only{
+      position:absolute !important;
+      width:1px;height:1px;
+      padding:0;margin:-1px;
+      overflow:hidden;clip:rect(0,0,0,0);
+      white-space:nowrap;border:0;
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <div class="brand">
+        <div class="logo" aria-hidden="true"></div>
+        <div class="title">
+          <h1>FocusBoard</h1>
+          <p>Panel de tareas con filtros, estadísticas, export/import y Pomodoro. Todo local (sin cuenta, sin backend).</p>
+        </div>
+      </div>
+
+      <div class="top-actions">
+        <button class="btn primary" id="btnDemo" title="Crea algunas tareas de ejemplo">Cargar demo</button>
+        <button class="btn" id="btnExport" title="Descarga tus datos como JSON">Exportar JSON</button>
+        <label class="btn" title="Importa un JSON exportado">
+          Importar JSON
+          <input class="sr-only" type="file" id="fileImport" accept="application/json" />
+        </label>
+        <button class="btn danger" id="btnReset" title="Borra todos los datos">Reset</button>
+      </div>
+    </header>
+
+    <div class="grid">
+      <!-- LEFT -->
+      <section class="card">
+        <div class="head">
+          <h2>📌 Tareas</h2>
+          <div class="meta" id="metaNow">—</div>
+        </div>
+
+        <div class="pad">
+          <div class="kpi-row" aria-label="Estadísticas">
+            <div class="kpi info">
+              <div class="n" id="kpiTotal">0</div>
+              <div class="lbl">Total</div>
+            </div>
+            <div class="kpi warn">
+              <div class="n" id="kpiPend">0</div>
+              <div class="lbl">Pendientes</div>
+            </div>
+            <div class="kpi bad">
+              <div class="n" id="kpiOver">0</div>
+              <div class="lbl">Vencidas</div>
+            </div>
+            <div class="kpi good">
+              <div class="n" id="kpiDone">0</div>
+              <div class="lbl">Completadas</div>
+            </div>
+          </div>
+
+          <div class="hint">
+            Tip rápido: usa <b>/</b> para enfocar la búsqueda. Presiona <b>N</b> para ir al título de “Nueva tarea”.
+          </div>
+        </div>
+
+        <div class="pad tight">
+          <form id="taskForm" autocomplete="off">
+            <div class="field" style="grid-column:1 / -1;">
+              <label for="title">Título *</label>
+              <input id="title" name="title" placeholder="Ej. Entregar reporte de redes" required maxlength="80" />
+            </div>
+
+            <div class="field">
+              <label for="subject">Materia / Área</label>
+              <input id="subject" name="subject" placeholder="Ej. Redes, Inglés, Trabajo" maxlength="40" />
+            </div>
+
+            <div class="field">
+              <label for="type">Tipo</label>
+              <select id="type" name="type">
+                <option>Proyecto</option>
+                <option>Tarea</option>
+                <option>Examen</option>
+                <option>Lectura</option>
+                <option>Trabajo</option>
+                <option>Otro</option>
+              </select>
+            </div>
+
+            <div class="field">
+              <label for="dueDate">Fecha límite</label>
+              <input id="dueDate" name="dueDate" type="date" />
+            </div>
+
+            <div class="field">
+              <label for="dueTime">Hora (opcional)</label>
+              <input id="dueTime" name="dueTime" type="time" />
+            </div>
+
+            <div class="field">
+              <label for="effort">Esfuerzo (min)</label>
+              <input id="effort" name="effort" type="number" min="0" step="5" placeholder="Ej. 60" />
+            </div>
+
+            <div class="field">
+              <label for="priority">Prioridad</label>
+              <select id="priority" name="priority">
+                <option>Media</option>
+                <option>Alta</option>
+                <option>Baja</option>
+              </select>
+            </div>
+
+            <div class="field" style="grid-column:1 / -1;">
+              <label for="notes">Notas (opcional)</label>
+              <textarea id="notes" name="notes" placeholder="Detalles, links, requerimientos..."></textarea>
+            </div>
+
+            <div class="row" style="grid-column:1 / -1; justify-content:space-between;">
+              <button class="btn good" type="submit">Agregar tarea</button>
+              <button class="btn" type="button" id="btnClearForm">Limpiar</button>
+            </div>
+          </form>
+        </div>
+
+        <div class="pad tight">
+          <div class="filters">
+            <div class="field">
+              <label for="filterStatus">Filtro</label>
+              <select id="filterStatus">
+                <option value="all">Todas</option>
+                <option value="today">Para hoy</option>
+                <option value="overdue">Vencidas</option>
+                <option value="pending">Pendientes</option>
+                <option value="done">Completadas</option>
+              </select>
+            </div>
+
+            <div class="field">
+              <label for="filterSubject">Materia / Área</label>
+              <select id="filterSubject">
+                <option value="__all__">Todas</option>
+              </select>
+            </div>
+
+            <div class="field">
+              <label for="search">Buscar</label>
+              <input id="search" placeholder="Título, notas, materia..." />
+            </div>
+          </div>
+        </div>
+
+        <div class="pad">
+          <div class="list" id="taskList" aria-live="polite"></div>
+        </div>
+      </section>
+
+      <!-- RIGHT -->
+      <aside class="card">
+        <div class="head">
+          <h2>⏱️ Pomodoro</h2>
+          <div class="meta" id="metaFocus">Sin tarea en foco</div>
+        </div>
+
+        <div class="timer">
+          <div class="dial" aria-label="Temporizador">
+            <svg viewBox="0 0 100 100" role="img" aria-label="Progreso">
+              <circle cx="50" cy="50" r="44" stroke="rgba(255,255,255,.10)" stroke-width="7" fill="none"></circle>
+              <circle id="progressCircle" cx="50" cy="50" r="44" stroke="rgba(90,169,255,.95)" stroke-width="7" fill="none"
+                      stroke-linecap="round" stroke-dasharray="276.46" stroke-dashoffset="0"></circle>
+            </svg>
+            <div>
+              <div class="time" id="timerText">25:00</div>
+              <div class="mode" id="modeText">Enfoque</div>
+              <div class="focusline" id="focusLine">Tip: en una tarea, pulsa <b>Focus</b> para vincular el Pomodoro.</div>
+            </div>
+          </div>
+
+          <div class="split" style="margin-top:6px;">
+            <button class="btn primary" id="btnStart">Iniciar</button>
+            <button class="btn" id="btnResetTimer">Reset</button>
+          </div>
+
+          <div class="timer-actions">
+            <button class="btn small" id="btnModeFocus">Enfoque 25</button>
+            <button class="btn small" id="btnModeShort">Descanso 5</button>
+            <button class="btn small" id="btnModeLong">Descanso 15</button>
+          </div>
+
+          <div class="row" style="justify-content:center; width:100%;">
+            <label class="btn small" style="cursor:pointer;">
+              <input type="checkbox" id="chkAutoSwitch" style="width:auto; margin:0 8px 0 0; transform: translateY(1px);" />
+              Auto-cambiar modo
+            </label>
+            <label class="btn small" style="cursor:pointer;">
+              <input type="checkbox" id="chkSound" checked style="width:auto; margin:0 8px 0 0; transform: translateY(1px);" />
+              Sonido
+            </label>
+          </div>
+
+          <div class="log">
+            <h3>Registro rápido</h3>
+            <div id="logList"></div>
+          </div>
+        </div>
+      </aside>
+    </div>
+  </div>
+
+  <!-- Modal Edit -->
+  <div class="modal-backdrop" id="modalBackdrop" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+    <div class="modal">
+      <div class="mhead">
+        <b id="modalTitle">Editar tarea</b>
+        <button class="btn small" id="btnCloseModal">Cerrar</button>
+      </div>
+      <div class="mbody">
+        <form id="editForm" autocomplete="off">
+          <input type="hidden" id="editId" />
+          <div class="field" style="grid-column:1 / -1;">
+            <label for="editTitle">Título *</label>
+            <input id="editTitle" required maxlength="80" />
+          </div>
+
+          <div class="field">
+            <label for="editSubject">Materia / Área</label>
+            <input id="editSubject" maxlength="40" />
+          </div>
+
+          <div class="field">
+            <label for="editType">Tipo</label>
+            <select id="editType">
+              <option>Proyecto</option>
+              <option>Tarea</option>
+              <option>Examen</option>
+              <option>Lectura</option>
+              <option>Trabajo</option>
+              <option>Otro</option>
+            </select>
+          </div>
+
+          <div class="field">
+            <label for="editDueDate">Fecha límite</label>
+            <input id="editDueDate" type="date" />
+          </div>
+
+          <div class="field">
+            <label for="editDueTime">Hora</label>
+            <input id="editDueTime" type="time" />
+          </div>
+
+          <div class="field">
+            <label for="editEffort">Esfuerzo (min)</label>
+            <input id="editEffort" type="number" min="0" step="5" />
+          </div>
+
+          <div class="field">
+            <label for="editPriority">Prioridad</label>
+            <select id="editPriority">
+              <option>Media</option>
+              <option>Alta</option>
+              <option>Baja</option>
+            </select>
+          </div>
+
+          <div class="field" style="grid-column:1 / -1;">
+            <label for="editNotes">Notas</label>
+            <textarea id="editNotes"></textarea>
+          </div>
+        </form>
+      </div>
+      <div class="mfoot">
+        <button class="btn danger" id="btnDeleteTask">Eliminar</button>
+        <button class="btn good" id="btnSaveTask">Guardar</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script>
+    /***********************
+     * FocusBoard — v1.0
+     * Single-file app (LocalStorage)
+     ***********************/
+    const LS_KEY = "focusboard.tasks.v1";
+    const LS_LOG = "focusboard.pomolog.v1";
+
+    const $ = (id) => document.getElementById(id);
+
+    const els = {
+      metaNow: $("metaNow"),
+      kpiTotal: $("kpiTotal"),
+      kpiPend: $("kpiPend"),
+      kpiOver: $("kpiOver"),
+      kpiDone: $("kpiDone"),
+
+      taskForm: $("taskForm"),
+      title: $("title"),
+      subject: $("subject"),
+      type: $("type"),
+      dueDate: $("dueDate"),
+      dueTime: $("dueTime"),
+      effort: $("effort"),
+      priority: $("priority"),
+      notes: $("notes"),
+      btnClearForm: $("btnClearForm"),
+
+      filterStatus: $("filterStatus"),
+      filterSubject: $("filterSubject"),
+      search: $("search"),
+      taskList: $("taskList"),
+
+      btnDemo: $("btnDemo"),
+      btnExport: $("btnExport"),
+      fileImport: $("fileImport"),
+      btnReset: $("btnReset"),
+
+      // Modal
+      modalBackdrop: $("modalBackdrop"),
+      btnCloseModal: $("btnCloseModal"),
+      editForm: $("editForm"),
+      editId: $("editId"),
+      editTitle: $("editTitle"),
+      editSubject: $("editSubject"),
+      editType: $("editType"),
+      editDueDate: $("editDueDate"),
+      editDueTime: $("editDueTime"),
+      editEffort: $("editEffort"),
+      editPriority: $("editPriority"),
+      editNotes: $("editNotes"),
+      btnSaveTask: $("btnSaveTask"),
+      btnDeleteTask: $("btnDeleteTask"),
+
+      // Timer
+      metaFocus: $("metaFocus"),
+      progressCircle: $("progressCircle"),
+      timerText: $("timerText"),
+      modeText: $("modeText"),
+      focusLine: $("focusLine"),
+      btnStart: $("btnStart"),
+      btnResetTimer: $("btnResetTimer"),
+      btnModeFocus: $("btnModeFocus"),
+      btnModeShort: $("btnModeShort"),
+      btnModeLong: $("btnModeLong"),
+      chkAutoSwitch: $("chkAutoSwitch"),
+      chkSound: $("chkSound"),
+      logList: $("logList"),
+
+      toast: $("toast"),
+    };
+
+    function nowStr(){
+      const d = new Date();
+      return d.toLocaleString("es-MX", { dateStyle:"medium", timeStyle:"short" });
+    }
+
+    function startOfDay(d){
+      const x = new Date(d);
+      x.setHours(0,0,0,0);
+      return x;
+    }
+
+    function sameDay(a,b){
+      return startOfDay(a).getTime() === startOfDay(b).getTime();
+    }
+
+    function safeNum(v){
+      const n = Number(v);
+      return Number.isFinite(n) ? n : 0;
+    }
+
+    function toast(msg){
+      els.toast.textContent = msg;
+      els.toast.style.display = "block";
+      clearTimeout(toast._t);
+      toast._t = setTimeout(()=>{ els.toast.style.display="none"; }, 2200);
+    }
+
+    // Task State
+    let tasks = loadTasks();
+    let focusTaskId = null;
+
+    function loadTasks(){
+      try{
+        const raw = localStorage.getItem(LS_KEY);
+        if(!raw) return [];
+        const data = JSON.parse(raw);
+        return Array.isArray(data) ? data : [];
+      }catch{
+        return [];
+      }
+    }
+
+    function saveTasks(){
+      localStorage.setItem(LS_KEY, JSON.stringify(tasks));
+    }
+
+    function buildDueISO(dateStr, timeStr){
+      if(!dateStr) return ""; // no due
+      const t = timeStr ? timeStr : "23:59";
+      const iso = new Date(dateStr + "T" + t + ":00");
+      if (Number.isNaN(iso.getTime())) return "";
+      return iso.toISOString();
+    }
+
+    function fmtDue(iso){
+      if(!iso) return "Sin fecha";
+      const d = new Date(iso);
+      return d.toLocaleString("es-MX", { dateStyle:"medium", timeStyle:"short" });
+    }
+
+    function dueStatus(task){
+      if(!task.dueISO || task.done) return { kind:"none", label:null };
+      const d = new Date(task.dueISO);
+      const now = new Date();
+      const sodNow = startOfDay(now);
+      const sodDue = startOfDay(d);
+
+      if(d.getTime() < now.getTime()) return { kind:"overdue", label:"Vencida" };
+      if(sodDue.getTime() === sodNow.getTime()) return { kind:"today", label:"Hoy" };
+      return { kind:"future", label:"Programada" };
+    }
+
+    function sortTasks(a,b){
+      // Pending first, then completed
+      if(a.done !== b.done) return a.done ? 1 : -1;
+
+      // For pending: those with due first
+      if(!a.done){
+        const ad = a.dueISO ? new Date(a.dueISO).getTime() : Infinity;
+        const bd = b.dueISO ? new Date(b.dueISO).getTime() : Infinity;
+        if(ad !== bd) return ad - bd;
+        // priority tie-breaker
+        const p = { "Alta":0, "Media":1, "Baja":2 };
+        const ap = p[a.priority] ?? 9;
+        const bp = p[b.priority] ?? 9;
+        if(ap !== bp) return ap - bp;
+      }
+
+      // Newer first otherwise
+      return (b.createdAt ?? 0) - (a.createdAt ?? 0);
+    }
+
+    function updateMeta(){
+      els.metaNow.textContent = nowStr();
+    }
+
+    function rebuildSubjectOptions(){
+      const subjects = new Set();
+      for(const t of tasks){
+        const s = (t.subject || "").trim();
+        if(s) subjects.add(s);
+      }
+      const sorted = [...subjects].sort((a,b)=>a.localeCompare(b, "es"));
+      const current = els.filterSubject.value;
+
+      els.filterSubject.innerHTML = "";
+      const optAll = document.createElement("option");
+      optAll.value="__all__";
+      optAll.textContent="Todas";
+      els.filterSubject.appendChild(optAll);
+
+      for(const s of sorted){
+        const opt = document.createElement("option");
+        opt.value = s;
+        opt.textContent = s;
+        els.filterSubject.appendChild(opt);
+      }
+
+      // keep selection if possible
+      if(sorted.includes(current)) els.filterSubject.value = current;
+      else els.filterSubject.value = "__all__";
+    }
+
+    function applyFilters(list){
+      const status = els.filterStatus.value;
+      const subj = els.filterSubject.value;
+      const q = els.search.value.trim().toLowerCase();
+
+      const now = new Date();
+
+      return list.filter(t=>{
+        if(subj !== "__all__" && (t.subject || "").trim() !== subj) return false;
+
+        if(status === "done" && !t.done) return false;
+        if(status === "pending" && t.done) return false;
+        if(status === "today"){
+          if(t.done) return false;
+          if(!t.dueISO) return false;
+          const d = new Date(t.dueISO);
+          if(!sameDay(d, now)) return false;
+        }
+        if(status === "overdue"){
+          if(t.done) return false;
+          if(!t.dueISO) return false;
+          if(new Date(t.dueISO).getTime() >= now.getTime()) return false;
+        }
+
+        if(q){
+          const hay = [
+            t.title, t.subject, t.type, t.priority, t.notes
+          ].join(" ").toLowerCase();
+          if(!hay.includes(q)) return false;
+        }
+        return true;
+      });
+    }
+
+    function updateKPIs(){
+      const total = tasks.length;
+      const done = tasks.filter(t=>t.done).length;
+      const pending = total - done;
+
+      const now = new Date();
+      const overdue = tasks.filter(t=>!t.done && t.dueISO && new Date(t.dueISO).getTime() < now.getTime()).length;
+
+      els.kpiTotal.textContent = total;
+      els.kpiDone.textContent = done;
+      els.kpiPend.textContent = pending;
+      els.kpiOver.textContent = overdue;
+    }
+
+    function render(){
+      updateMeta();
+      rebuildSubjectOptions();
+      updateKPIs();
+
+      const ordered = [...tasks].sort(sortTasks);
+      const shown = applyFilters(ordered);
+
+      els.taskList.innerHTML = "";
+
+      if(shown.length === 0){
+        const box = document.createElement("div");
+        box.className = "empty";
+        box.textContent = "No hay tareas que coincidan con tus filtros. Tip: carga la demo o agrega una tarea nueva.";
+        els.taskList.appendChild(box);
+        return;
+      }
+
+      for(const t of shown){
+        const row = document.createElement("div");
+        row.className = "task";
+        row.dataset.priority = t.priority || "Media";
+
+        const check = document.createElement("div");
+        check.className = "check";
+        check.dataset.done = t.done ? "true" : "false";
+        check.title = t.done ? "Marcar como pendiente" : "Marcar como completada";
+        check.innerHTML = t.done
+          ? '<svg viewBox="0 0 24 24" fill="none"><path d="M20 6L9 17l-5-5" stroke="rgba(234,240,255,.95)" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"/></svg>'
+          : '<svg viewBox="0 0 24 24" fill="none"><path d="M6 12h12" stroke="rgba(234,240,255,.55)" stroke-width="2.3" stroke-linecap="round"/></svg>';
+
+        check.addEventListener("click", ()=>{
+          t.done = !t.done;
+          t.completedAt = t.done ? Date.now() : null;
+          saveTasks();
+          render();
+          toast(t.done ? "Tarea completada ✅" : "Tarea reactivada ↩️");
+        });
+
+        const main = document.createElement("div");
+        main.className = "tmain";
+
+        const top = document.createElement("div");
+        top.className = "trow";
+
+        const left = document.createElement("div");
+        const title = document.createElement("div");
+        title.className = "ttitle";
+        title.textContent = t.title || "(Sin título)";
+        if(t.done){
+          title.style.opacity = .75;
+          title.style.textDecoration = "line-through";
+          title.style.textDecorationThickness = "2px";
+        }
+
+        const meta = document.createElement("div");
+        meta.className = "tmeta";
+
+        const chipType = chip(`📁 ${t.type || "Otro"}`, "info");
+        const subj = (t.subject || "").trim();
+        const chipSubj = subj ? chip(`🏷️ ${subj}`, "") : null;
+
+        const effort = safeNum(t.effortMin);
+        const chipEff = effort ? chip(`⏳ ${effort} min`, "") : null;
+
+        const pr = t.priority || "Media";
+        const chipPr = chip(pr === "Alta" ? "🔥 Alta" : pr === "Baja" ? "🌿 Baja" : "⚖️ Media",
+                           pr==="Alta" ? "bad" : pr==="Baja" ? "good" : "warn");
+
+        const ds = dueStatus(t);
+        const chipDue = t.dueISO
+          ? chip(`📅 ${fmtDue(t.dueISO)}`, ds.kind==="overdue" ? "bad" : ds.kind==="today" ? "warn" : "info")
+          : chip("📅 Sin fecha", "");
+
+        meta.appendChild(chipType);
+        if(chipSubj) meta.appendChild(chipSubj);
+        if(chipEff) meta.appendChild(chipEff);
+        meta.appendChild(chipPr);
+        meta.appendChild(chipDue);
+
+        if(t.notes && t.notes.trim()){
+          const note = document.createElement("div");
+          note.className = "tmeta";
+          note.style.marginTop = "8px";
+          note.style.color = "rgba(234,240,255,.70)";
+          note.textContent = "📝 " + t.notes.trim();
+          left.appendChild(title);
+          left.appendChild(meta);
+          left.appendChild(note);
+        }else{
+          left.appendChild(title);
+          left.appendChild(meta);
+        }
+
+        const actions = document.createElement("div");
+        actions.className = "tactions";
+
+        const bFocus = document.createElement("button");
+        bFocus.className = "btn small primary";
+        bFocus.type = "button";
+        bFocus.textContent = "Focus";
+        bFocus.title = "Vincular esta tarea al Pomodoro";
+        bFocus.addEventListener("click", ()=>{
+          focusTaskId = t.id;
+          updateFocusMeta();
+          toast("Pomodoro vinculado a: " + t.title);
+        });
+
+        const bEdit = document.createElement("button");
+        bEdit.className = "btn small";
+        bEdit.type = "button";
+        bEdit.textContent = "Editar";
+        bEdit.addEventListener("click", ()=> openEditModal(t.id));
+
+        actions.appendChild(bFocus);
+        actions.appendChild(bEdit);
+
+        top.appendChild(left);
+        top.appendChild(actions);
+
+        main.appendChild(top);
+
+        row.appendChild(check);
+        row.appendChild(main);
+        els.taskList.appendChild(row);
+      }
+    }
+
+    function chip(text, kind){
+      const c = document.createElement("span");
+      c.className = "chip" + (kind ? " " + kind : "");
+      c.textContent = text;
+      return c;
+    }
+
+    function addTask(data){
+      const id = crypto.randomUUID ? crypto.randomUUID() : String(Date.now()) + Math.random().toString(16).slice(2);
+      const task = {
+        id,
+        title: (data.title || "").trim(),
+        subject: (data.subject || "").trim(),
+        type: data.type || "Otro",
+        dueISO: buildDueISO(data.dueDate || "", data.dueTime || ""),
+        effortMin: safeNum(data.effortMin),
+        priority: data.priority || "Media",
+        notes: (data.notes || "").trim(),
+        done: false,
+        createdAt: Date.now(),
+        completedAt: null,
+        focusMinutes: 0
+      };
+      tasks.push(task);
+      saveTasks();
+      render();
+    }
+
+    function resetForm(){
+      els.taskForm.reset();
+      els.type.value = "Proyecto";
+      els.priority.value = "Media";
+      els.title.focus();
+    }
+
+    // Modal edit
+    function openEditModal(id){
+      const t = tasks.find(x=>x.id===id);
+      if(!t) return;
+
+      els.editId.value = t.id;
+      els.editTitle.value = t.title || "";
+      els.editSubject.value = t.subject || "";
+      els.editType.value = t.type || "Proyecto";
+      els.editPriority.value = t.priority || "Media";
+      els.editEffort.value = t.effortMin || "";
+
+      if(t.dueISO){
+        const d = new Date(t.dueISO);
+        const y = d.getFullYear();
+        const m = String(d.getMonth()+1).padStart(2,"0");
+        const day = String(d.getDate()).padStart(2,"0");
+        const hh = String(d.getHours()).padStart(2,"0");
+        const mm = String(d.getMinutes()).padStart(2,"0");
+        els.editDueDate.value = `${y}-${m}-${day}`;
+        els.editDueTime.value = `${hh}:${mm}`;
+      }else{
+        els.editDueDate.value = "";
+        els.editDueTime.value = "";
+      }
+
+      els.editNotes.value = t.notes || "";
+
+      els.modalBackdrop.style.display = "flex";
+      els.editTitle.focus();
+    }
+
+    function closeEditModal(){
+      els.modalBackdrop.style.display = "none";
+    }
+
+    function saveEdit(){
+      const id = els.editId.value;
+      const t = tasks.find(x=>x.id===id);
+      if(!t) return;
+
+      const newTitle = els.editTitle.value.trim();
+      if(!newTitle){
+        toast("El título es obligatorio.");
+        els.editTitle.focus();
+        return;
+      }
+
+      t.title = newTitle;
+      t.subject = els.editSubject.value.trim();
+      t.type = els.editType.value;
+      t.priority = els.editPriority.value;
+      t.effortMin = safeNum(els.editEffort.value);
+      t.notes = els.editNotes.value.trim();
+      t.dueISO = buildDueISO(els.editDueDate.value, els.editDueTime.value);
+
+      saveTasks();
+      render();
+      closeEditModal();
+      toast("Cambios guardados 💾");
+    }
+
+    function deleteTask(id){
+      const i = tasks.findIndex(x=>x.id===id);
+      if(i === -1) return;
+      const t = tasks[i];
+      tasks.splice(i,1);
+      if(focusTaskId === id) focusTaskId = null;
+      saveTasks();
+      render();
+      updateFocusMeta();
+      closeEditModal();
+      toast("Tarea eliminada 🗑️");
+    }
+
+    // Export / Import
+    function exportJSON(){
+      const payload = {
+        app: "FocusBoard",
+        version: "1.0",
+        exportedAt: new Date().toISOString(),
+        tasks
+      };
+      const blob = new Blob([JSON.stringify(payload, null, 2)], {type:"application/json"});
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "focusboard-export.json";
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+      toast("Exportado ✅");
+    }
+
+    async function importJSON(file){
+      try{
+        const text = await file.text();
+        const data = JSON.parse(text);
+        const imported = Array.isArray(data) ? data : (Array.isArray(data?.tasks) ? data.tasks : null);
+        if(!imported) throw new Error("Formato inválido");
+
+        // Merge + dedupe by id
+        const map = new Map(tasks.map(t=>[t.id, t]));
+        for(const t of imported){
+          if(!t || typeof t !== "object") continue;
+          if(!t.id) continue;
+          map.set(t.id, {
+            ...t,
+            // Normalize minimal fields
+            title: (t.title||"").trim(),
+            subject: (t.subject||"").trim(),
+            type: t.type || "Otro",
+            priority: t.priority || "Media",
+            notes: (t.notes||"").trim(),
+            done: !!t.done,
+            createdAt: t.createdAt ?? Date.now(),
+            completedAt: t.completedAt ?? null,
+            dueISO: t.dueISO || "",
+            effortMin: safeNum(t.effortMin),
+            focusMinutes: safeNum(t.focusMinutes)
+          });
+        }
+        tasks = [...map.values()];
+        saveTasks();
+        render();
+        toast("Importado y fusionado ✅");
+      }catch(e){
+        toast("No se pudo importar (JSON inválido).");
+      }finally{
+        els.fileImport.value = "";
+      }
+    }
+
+    function loadDemo(){
+      const demo = [
+        {
+          title:"Reporte de redes: topología + subneteo",
+          subject:"Redes",
+          type:"Proyecto",
+          dueDate: new Date(Date.now()+86400000).toISOString().slice(0,10),
+          dueTime:"20:00",
+          effortMin: 120,
+          priority:"Alta",
+          notes:"Incluye tabla de subneteo, pruebas ping/traceroute y evidencias."
+        },
+        {
+          title:"Roleplay de entrevista (30 preguntas + respuestas)",
+          subject:"Inglés",
+          type:"Tarea",
+          dueDate: new Date(Date.now()+2*86400000).toISOString().slice(0,10),
+          dueTime:"08:00",
+          effortMin: 60,
+          priority:"Media",
+          notes:"Practicar intro como entrevistador y entrevistado."
+        },
+        {
+          title:"Revisar fórmulas del Sheet (resumen y /hecho)",
+          subject:"Automatización",
+          type:"Trabajo",
+          dueDate:"",
+          dueTime:"",
+          effortMin: 45,
+          priority:"Baja",
+          notes:"Ajustar casos vacíos y orden de tareas."
+        }
+      ];
+      for(const d of demo) addTask(d);
+      toast("Demo cargada 🚀");
+    }
+
+    // Keyboard shortcuts
+    document.addEventListener("keydown", (e)=>{
+      if(e.key === "/" && !e.ctrlKey && !e.metaKey && !e.altKey){
+        e.preventDefault();
+        els.search.focus();
+      }
+      if((e.key === "n" || e.key === "N") && !e.ctrlKey && !e.metaKey && !e.altKey){
+        // avoid stealing typing in inputs
+        const tag = document.activeElement?.tagName?.toLowerCase();
+        if(["input","textarea","select"].includes(tag)) return;
+        e.preventDefault();
+        els.title.focus();
+      }
+      if(e.key === "Escape"){
+        if(els.modalBackdrop.style.display === "flex") closeEditModal();
+      }
+    });
+
+    // Wire events
+    els.taskForm.addEventListener("submit", (e)=>{
+      e.preventDefault();
+      const title = els.title.value.trim();
+      if(!title){
+        toast("El título es obligatorio.");
+        els.title.focus();
+        return;
+      }
+      addTask({
+        title,
+        subject: els.subject.value,
+        type: els.type.value,
+        dueDate: els.dueDate.value,
+        dueTime: els.dueTime.value,
+        effortMin: els.effort.value,
+        priority: els.priority.value,
+        notes: els.notes.value
+      });
+      resetForm();
+      toast("Tarea agregada ✅");
+    });
+
+    els.btnClearForm.addEventListener("click", resetForm);
+
+    els.filterStatus.addEventListener("change", render);
+    els.filterSubject.addEventListener("change", render);
+    els.search.addEventListener("input", render);
+
+    els.btnDemo.addEventListener("click", loadDemo);
+    els.btnExport.addEventListener("click", exportJSON);
+    els.fileImport.addEventListener("change", (e)=>{
+      const file = e.target.files?.[0];
+      if(file) importJSON(file);
+    });
+
+    els.btnReset.addEventListener("click", ()=>{
+      const ok = confirm("Esto borrará todas tus tareas guardadas en este navegador. ¿Continuar?");
+      if(!ok) return;
+      tasks = [];
+      focusTaskId = null;
+      saveTasks();
+      saveLog([]);
+      render();
+      updateFocusMeta();
+      toast("Todo limpio 🧼");
+    });
+
+    els.btnCloseModal.addEventListener("click", closeEditModal);
+    els.modalBackdrop.addEventListener("click", (e)=>{
+      if(e.target === els.modalBackdrop) closeEditModal();
+    });
+    els.btnSaveTask.addEventListener("click", saveEdit);
+    els.btnDeleteTask.addEventListener("click", ()=>{
+      const id = els.editId.value;
+      const t = tasks.find(x=>x.id===id);
+      if(!t) return;
+      const ok = confirm(`Eliminar: "${t.title}" ?`);
+      if(ok) deleteTask(id);
+    });
+
+    /***************
+     * Pomodoro
+     ***************/
+    const circleLen = 2 * Math.PI * 44; // ~276.46
+    els.progressCircle.setAttribute("stroke-dasharray", circleLen.toFixed(2));
+    els.progressCircle.setAttribute("stroke-dashoffset", "0");
+
+    const MODES = {
+      focus: { label:"Enfoque", seconds: 25*60 },
+      short: { label:"Descanso corto", seconds: 5*60 },
+      long:  { label:"Descanso largo", seconds: 15*60 }
+    };
+
+    let timer = {
+      mode: "focus",
+      remaining: MODES.focus.seconds,
+      running: false,
+      startedAt: null,
+      interval: null,
+      total: MODES.focus.seconds
+    };
+
+    function setMode(mode){
+      timer.mode = mode;
+      timer.total = MODES[mode].seconds;
+      timer.remaining = timer.total;
+      timer.running = false;
+      timer.startedAt = null;
+      stopTick();
+      syncTimerUI();
+    }
+
+    function tick(){
+      timer.remaining--;
+      if(timer.remaining <= 0){
+        timer.remaining = 0;
+        stopTick();
+        timer.running = false;
+        syncTimerUI();
+        onTimerDone();
+        return;
+      }
+      syncTimerUI();
+    }
+
+    function startTick(){
+      if(timer.running) return;
+      timer.running = true;
+      timer.startedAt = Date.now();
+      els.btnStart.textContent = "Pausar";
+      stopTick();
+      timer.interval = setInterval(tick, 1000);
+    }
+
+    function stopTick(){
+      if(timer.interval){
+        clearInterval(timer.interval);
+        timer.interval = null;
+      }
+    }
+
+    function toggleTimer(){
+      if(timer.running){
+        timer.running = false;
+        stopTick();
+        els.btnStart.textContent = "Iniciar";
+        syncTimerUI();
+      }else{
+        startTick();
+      }
+    }
+
+    function resetTimer(){
+      timer.running = false;
+      stopTick();
+      timer.remaining = timer.total;
+      els.btnStart.textContent = "Iniciar";
+      syncTimerUI();
+      toast("Timer reseteado ⏱️");
+    }
+
+    function fmtTime(sec){
+      const m = Math.floor(sec / 60);
+      const s = sec % 60;
+      return String(m).padStart(2,"0") + ":" + String(s).padStart(2,"0");
+    }
+
+    function syncTimerUI(){
+      els.timerText.textContent = fmtTime(timer.remaining);
+      els.modeText.textContent = MODES[timer.mode].label;
+
+      const progress = 1 - (timer.remaining / timer.total);
+      const offset = circleLen * (1 - progress);
+      els.progressCircle.setAttribute("stroke-dashoffset", offset.toFixed(2));
+    }
+
+    function getFocusTask(){
+      if(!focusTaskId) return null;
+      return tasks.find(t=>t.id===focusTaskId) || null;
+    }
+
+    function updateFocusMeta(){
+      const t = getFocusTask();
+      els.metaFocus.textContent = t ? "Foco: " + t.title : "Sin tarea en foco";
+      els.focusLine.innerHTML = t
+        ? `Enfocando: <b>${escapeHTML(t.title)}</b><br><span style="color:rgba(234,240,255,.70)">Minutos de foco acumulados: ${safeNum(t.focusMinutes)} min</span>`
+        : 'Tip: en una tarea, pulsa <b>Focus</b> para vincular el Pomodoro.';
+    }
+
+    function escapeHTML(str){
+      return String(str)
+        .replaceAll("&","&amp;")
+        .replaceAll("<","&lt;")
+        .replaceAll(">","&gt;")
+        .replaceAll('"',"&quot;")
+        .replaceAll("'","&#039;");
+    }
+
+    function beep(){
+      if(!els.chkSound.checked) return;
+      try{
+        const ctx = new (window.AudioContext || window.webkitAudioContext)();
+        const o = ctx.createOscillator();
+        const g = ctx.createGain();
+        o.type = "sine";
+        o.frequency.value = 880;
+        g.gain.value = 0.06;
+        o.connect(g);
+        g.connect(ctx.destination);
+        o.start();
+        setTimeout(()=>{ o.stop(); ctx.close(); }, 180);
+      }catch{}
+    }
+
+    function loadLog(){
+      try{
+        const raw = localStorage.getItem(LS_LOG);
+        if(!raw) return [];
+        const data = JSON.parse(raw);
+        return Array.isArray(data) ? data : [];
+      }catch{
+        return [];
+      }
+    }
+
+    function saveLog(log){
+      localStorage.setItem(LS_LOG, JSON.stringify(log));
+    }
+
+    function addLogEntry(entry){
+      const log = loadLog();
+      log.unshift(entry);
+      // keep last 12
+      while(log.length > 12) log.pop();
+      saveLog(log);
+      renderLog();
+    }
+
+    function renderLog(){
+      const log = loadLog();
+      els.logList.innerHTML = "";
+      if(log.length === 0){
+        const e = document.createElement("div");
+        e.className = "empty";
+        e.textContent = "Aún no hay sesiones registradas. Completa un Pomodoro para que aparezca aquí.";
+        els.logList.appendChild(e);
+        return;
+      }
+      for(const it of log){
+        const row = document.createElement("div");
+        row.className = "logitem";
+        const left = document.createElement("div");
+        left.className = "left";
+        left.textContent = it.label;
+        const right = document.createElement("div");
+        right.className = "right";
+        right.textContent = it.when;
+        row.appendChild(left);
+        row.appendChild(right);
+        els.logList.appendChild(row);
+      }
+    }
+
+    function onTimerDone(){
+      beep();
+      const t = getFocusTask();
+      const modeLabel = MODES[timer.mode].label;
+      const minutes = Math.round(timer.total / 60);
+
+      if(timer.mode === "focus" && t){
+        t.focusMinutes = safeNum(t.focusMinutes) + minutes;
+        saveTasks();
+        render();
+        updateFocusMeta();
+      }
+
+      addLogEntry({
+        label: t ? `${modeLabel} ✅ (${minutes} min) — ${t.title}` : `${modeLabel} ✅ (${minutes} min)`,
+        when: new Date().toLocaleString("es-MX", { timeStyle:"short", dateStyle:"medium" })
+      });
+
+      toast("Sesión terminada ✅");
+
+      if(els.chkAutoSwitch.checked){
+        // Simple alternation: focus -> short, break -> focus
+        if(timer.mode === "focus") setMode("short");
+        else setMode("focus");
+      }else{
+        // stay on same mode but reset
+        timer.remaining = timer.total;
+        syncTimerUI();
+        els.btnStart.textContent = "Iniciar";
+      }
+    }
+
+    // Timer buttons
+    els.btnStart.addEventListener("click", toggleTimer);
+    els.btnResetTimer.addEventListener("click", resetTimer);
+
+    els.btnModeFocus.addEventListener("click", ()=>{ setMode("focus"); toast("Modo enfoque"); });
+    els.btnModeShort.addEventListener("click", ()=>{ setMode("short"); toast("Descanso corto"); });
+    els.btnModeLong.addEventListener("click", ()=>{ setMode("long"); toast("Descanso largo"); });
+
+    // Init
+    function init(){
+      setMode("focus");
+      renderLog();
+      updateFocusMeta();
+      render();
+      setInterval(updateMeta, 15_000);
+    }
+    init();
+  </script>
+</body>
+</html>
